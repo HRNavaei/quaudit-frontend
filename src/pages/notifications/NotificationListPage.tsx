@@ -1,7 +1,6 @@
-import React, { useState } from 'react';
-import { Card, Button, Tag, Typography, Space, Spin } from 'antd';
+import React, { useEffect, useState } from 'react';
+import { Card, Tag, Typography, Spin } from 'antd';
 import {
-  CheckOutlined,
   InfoCircleOutlined,
   CheckCircleOutlined,
   WarningOutlined,
@@ -16,13 +15,20 @@ const { Title, Text, Paragraph } = Typography;
 
 export const NotificationListPage: React.FC = () => {
   const isMobile = useIsMobile();
-  const { notifications, unreadCount, markAsRead, markAllAsRead, isLoading } = useNotifications();
-  const [filter, setFilter] = useState<'ALL' | 'UNREAD'>('ALL');
+  const { notifications, markAllAsRead, isLoading } = useNotifications();
+  const [highlightedIds, setHighlightedIds] = useState<Set<string>>(new Set());
 
-  const filteredNotifications = notifications.filter((n) => {
-    if (filter === 'UNREAD') return !n.isRead;
-    return true;
-  });
+  useEffect(() => {
+    const unreadIds = notifications.filter((n) => !n.isRead).map((n) => n.id);
+    if (unreadIds.length > 0) {
+      setHighlightedIds((prev) => {
+        const next = new Set(prev);
+        unreadIds.forEach((id) => next.add(id));
+        return next;
+      });
+      markAllAsRead();
+    }
+  }, [notifications, markAllAsRead]);
 
   const getNotificationIcon = (type: string) => {
     switch (type) {
@@ -41,34 +47,13 @@ export const NotificationListPage: React.FC = () => {
 
   return (
     <div style={{ maxWidth: 850, margin: '0 auto' }}>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: isMobile ? 'stretch' : 'center',
-          flexDirection: isMobile ? 'column' : 'row',
-          marginBottom: 16,
-          gap: 12,
-        }}
-      >
-        <div>
-          <Title level={isMobile ? 4 : 3} style={{ margin: 0, color: '#0f172a' }}>
-            Notifications & Compliance Alerts
-          </Title>
-          <Text type="secondary" style={{ fontSize: isMobile ? 12 : 14 }}>
-            System notices, assignment dispatches, and audit submission confirmations.
-          </Text>
-        </div>
-
-        {unreadCount > 0 && (
-          <Button
-            icon={<CheckOutlined />}
-            onClick={markAllAsRead}
-            style={{ width: isMobile ? '100%' : 'auto' }}
-          >
-            Mark All as Read ({unreadCount})
-          </Button>
-        )}
+      <div style={{ marginBottom: 16 }}>
+        <Title level={isMobile ? 4 : 3} style={{ margin: 0, color: '#0f172a' }}>
+          Notifications & Compliance Alerts
+        </Title>
+        <Text type="secondary" style={{ fontSize: isMobile ? 12 : 14 }}>
+          System notices, assignment dispatches, and audit submission confirmations.
+        </Text>
       </div>
 
       <Card
@@ -76,82 +61,46 @@ export const NotificationListPage: React.FC = () => {
         styles={{ body: { padding: isMobile ? 12 : 20 } }}
         style={{ borderRadius: 8, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}
       >
-        <div style={{ marginBottom: 14 }}>
-          <Space size={8}>
-            <Button
-              type={filter === 'ALL' ? 'primary' : 'default'}
-              size={isMobile ? 'middle' : 'small'}
-              onClick={() => setFilter('ALL')}
-            >
-              All ({notifications.length})
-            </Button>
-            <Button
-              type={filter === 'UNREAD' ? 'primary' : 'default'}
-              size={isMobile ? 'middle' : 'small'}
-              onClick={() => setFilter('UNREAD')}
-            >
-              Unread ({unreadCount})
-            </Button>
-          </Space>
-        </div>
-
-        {isLoading ? (
+        {isLoading && notifications.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '40px 0' }}>
             <Spin tip="Loading notifications..." />
           </div>
-        ) : filteredNotifications.length === 0 ? (
+        ) : notifications.length === 0 ? (
           <EmptyState
             title="No Notifications"
-            description={
-              filter === 'UNREAD'
-                ? 'You are all caught up! No unread notifications.'
-                : 'You have not received any notifications yet.'
-            }
+            description="You have not received any notifications yet."
           />
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {filteredNotifications.map((item: Notification) => (
-              <div
-                key={item.id}
-                style={{
-                  padding: isMobile ? '12px 14px' : '16px 20px',
-                  borderRadius: 8,
-                  background: item.isRead ? '#ffffff' : '#f0f7ff',
-                  border: item.isRead ? '1px solid #f0f0f0' : '1px solid #bae0ff',
-                  cursor: !item.isRead ? 'pointer' : 'default',
-                  transition: 'all 0.2s ease',
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: isMobile ? 12 : 16,
-                }}
-                onClick={() => {
-                  if (!item.isRead) markAsRead(item.id);
-                }}
-              >
-                <div style={{ flexShrink: 0, marginTop: 2 }}>
-                  {getNotificationIcon(item.type)}
-                </div>
+            {notifications.map((item: Notification) => {
+              const isNew = !item.isRead || highlightedIds.has(item.id);
+              return (
+                <div
+                  key={item.id}
+                  style={{
+                    padding: isMobile ? '12px 14px' : '16px 20px',
+                    borderRadius: 8,
+                    background: isNew ? '#f0f7ff' : '#ffffff',
+                    border: isNew ? '1px solid #bae0ff' : '1px solid #f0f0f0',
+                    transition: 'all 0.2s ease',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: isMobile ? 12 : 16,
+                  }}
+                >
+                  <div style={{ flexShrink: 0, marginTop: 2 }}>
+                    {getNotificationIcon(item.type)}
+                  </div>
 
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  {/* Header: Title and tags */}
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 8,
-                      flexWrap: 'wrap',
-                      marginBottom: 4,
-                    }}
-                  >
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    {/* Header: Title and tags */}
                     <div
                       style={{
                         display: 'flex',
                         alignItems: 'center',
                         gap: 6,
                         flexWrap: 'wrap',
-                        flex: 1,
-                        minWidth: 0,
+                        marginBottom: 4,
                       }}
                     >
                       <Text
@@ -165,7 +114,7 @@ export const NotificationListPage: React.FC = () => {
                       >
                         {item.title}
                       </Text>
-                      {!item.isRead && (
+                      {isNew && (
                         <Tag
                           color="processing"
                           style={{
@@ -191,79 +140,27 @@ export const NotificationListPage: React.FC = () => {
                       </Tag>
                     </div>
 
-                    {/* Desktop Mark read / Read status */}
-                    {!isMobile && (
-                      <div style={{ flexShrink: 0 }}>
-                        {!item.isRead ? (
-                          <Button
-                            type="link"
-                            size="small"
-                            style={{ padding: 0, height: 'auto', fontSize: 12 }}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              markAsRead(item.id);
-                            }}
-                          >
-                            Mark read
-                          </Button>
-                        ) : (
-                          <span style={{ fontSize: 12, color: '#94a3b8' }}>Read</span>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                    {/* Message body */}
+                    <Paragraph
+                      style={{
+                        margin: '4px 0 8px',
+                        color: '#334155',
+                        fontSize: isMobile ? 13 : 13.5,
+                        lineHeight: 1.5,
+                        wordBreak: 'break-word',
+                      }}
+                    >
+                      {item.message}
+                    </Paragraph>
 
-                  {/* Message body */}
-                  <Paragraph
-                    style={{
-                      margin: '4px 0 8px',
-                      color: '#334155',
-                      fontSize: isMobile ? 13 : 13.5,
-                      lineHeight: 1.5,
-                      wordBreak: 'break-word',
-                    }}
-                  >
-                    {item.message}
-                  </Paragraph>
-
-                  {/* Footer: timestamp & mobile Mark read */}
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 8,
-                      flexWrap: 'wrap',
-                      marginTop: 4,
-                    }}
-                  >
+                    {/* Footer: timestamp */}
                     <Text type="secondary" style={{ fontSize: 11 }}>
                       {new Date(item.createdAt).toLocaleString()}
                     </Text>
-
-                    {isMobile && (
-                      <div>
-                        {!item.isRead ? (
-                          <Button
-                            type="link"
-                            size="small"
-                            style={{ padding: 0, height: 'auto', fontSize: 12, fontWeight: 500 }}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              markAsRead(item.id);
-                            }}
-                          >
-                            Mark read
-                          </Button>
-                        ) : (
-                          <span style={{ fontSize: 11, color: '#94a3b8' }}>✓ Read</span>
-                        )}
-                      </div>
-                    )}
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </Card>

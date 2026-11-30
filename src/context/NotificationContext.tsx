@@ -41,18 +41,26 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     return () => clearInterval(interval);
   }, [refreshNotifications]);
 
-  const markAsRead = async (id: string) => {
-    await notificationsApi.markAsRead(id);
+  const markAsRead = useCallback(async (id: string) => {
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
     );
-  };
+    try {
+      await notificationsApi.markAsRead(id);
+    } catch (e) {
+      console.warn('Failed to mark notification as read', e);
+    }
+  }, []);
 
-  const markAllAsRead = async () => {
+  const markAllAsRead = useCallback(async () => {
     if (!user) return;
-    await notificationsApi.markAllAsRead();
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-  };
+    try {
+      await notificationsApi.markAllAsRead();
+    } catch (e) {
+      console.warn('Failed to mark all notifications as read', e);
+    }
+  }, [user]);
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
