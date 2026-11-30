@@ -28,6 +28,9 @@ import {
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { questionnairesApi } from '../../api/questionnaires';
+import { suppliersApi } from '../../api/suppliers';
+import { productsApi } from '../../api/products';
+import { assignmentsApi } from '../../api/assignments';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { EmptyState } from '../../components/common/EmptyState';
 import { Questionnaire, QuestionnaireStatus } from '../../types';
@@ -44,6 +47,9 @@ export const QuestionnaireListPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [createForm] = Form.useForm();
+  const [assigningQuestionnaire, setAssigningQuestionnaire] = useState<Questionnaire | null>(null);
+  const [assignForm] = Form.useForm();
+  const formSupplierId = Form.useWatch('supplierId', assignForm);
 
   useEffect(() => {
     if (location.state?.openCreateModal) {
@@ -56,6 +62,41 @@ export const QuestionnaireListPage: React.FC = () => {
   const { data: questionnaires = [], isLoading } = useQuery({
     queryKey: ['questionnaires'],
     queryFn: () => questionnairesApi.getAll(),
+  });
+
+  const { data: suppliers = [] } = useQuery({
+    queryKey: ['suppliers'],
+    queryFn: () => suppliersApi.getAll(),
+  });
+
+  const { data: products = [] } = useQuery({
+    queryKey: ['products'],
+    queryFn: () => productsApi.getAll(),
+  });
+
+  const eligibleProducts = formSupplierId
+    ? products.filter((p) => p.supplierId === formSupplierId)
+    : [];
+
+  const assignMutation = useMutation({
+    mutationFn: assignmentsApi.create,
+    onSuccess: () => {
+      message.success('Questionnaire assigned successfully');
+      queryClient.invalidateQueries({ queryKey: ['questionnaires'] });
+      queryClient.invalidateQueries({ queryKey: ['assignments'] });
+      setAssigningQuestionnaire(null);
+      assignForm.resetFields();
+    },
+    onError: (err: any) => {
+      if (err?.response?.status === 409) {
+        message.error(
+          err?.response?.data?.message ||
+            'This questionnaire is already assigned to the selected supplier (and product).'
+        );
+      } else {
+        message.error(err?.response?.data?.message || err?.message || 'Failed to assign questionnaire');
+      }
+    },
   });
 
   const createMutation = useMutation({
@@ -272,11 +313,10 @@ export const QuestionnaireListPage: React.FC = () => {
                         type="text"
                         icon={<SendOutlined style={{ color: hasQuestions ? '#1677ff' : '#94a3b8' }} />}
                         disabled={!hasQuestions}
-                        onClick={() =>
-                          navigate('/assignments', {
-                            state: { assignQuestionnaireId: record.id },
-                          })
-                        }
+                        onClick={() => {
+                          assignForm.resetFields();
+                          setAssigningQuestionnaire(record);
+                        }}
                       >
                         Assign
                       </Button>
@@ -384,6 +424,99 @@ export const QuestionnaireListPage: React.FC = () => {
             <Input.TextArea
               rows={3}
               placeholder="Detail the scope of this audit, standards referenced, and required documentation..."
+            />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* Assign Questionnaire Modal */}
+      <Modal
+        title="Assign Questionnaire to Supplier"
+        open={!!assigningQuestionnaire}
+        onCancel={() => {
+          setAssigningQuestionnaire(null);
+          assignForm.resetFields();
+        }}
+        onOk={async () => {
+          if (!assigningQuestionnaire) return;
+          try {
+            const values = await assignForm.validateFields();
+            assignMutation.mutate({
+              questionnaireId: assigningQuestionnaire.id,
+              supplierId: values.supplierId,
+              productId: values.productId || null,
+            });
+          } catch {
+            // validation error
+          }
+        }}
+        okText="Assign"
+        confirmLoading={assignMutation.isPending}
+        width={isMobile ? 'calc(100vw - 24px)' : 540}
+        style={{ top: isMobile ? 16 : undefined }}
+        destroyOnClose
+      >
+        {assigningQuestionnaire && (
+          <div style={{ marginBottom: 16, padding: '10px 12px', background: '#f8fafc', borderRadius: 6, border: '1px solid #e2e8f0' }}>
+            <Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
+              Questionnaire
+            </Text>
+            <Text strong style={{ fontSize: 14, color: '#0f172a' }}>
+              {assigningQuestionnaire.title}
+            </Text>
+          </div>
+        )}
+
+        <Form form={assignForm} layout="vertical">
+          <Form.Item
+            name="supplierId"
+            label="Target Supplier"
+            rules={[{ required: true, message: 'Please select a supplier' }]}
+          >
+            <Select
+              showSearch
+              placeholder="Select manufacturing supplier"
+              filterOption={(input, option) =>
+                (option?.label as string ?? '').toLowerCase().includes(input.toLowerCase())
+              }
+              onChange={() => assignForm.setFieldValue('productId', undefined)}
+              options={suppliers.map((s) => ({
+                value: s.id,
+                label: s.companyName,
+              }))}
+            />
+          </Form.Item>
+
+          <Form.Item
+            name="productId"
+            label="Specific Product Line (Optional)"
+            tooltip="Choose if this audit targets a specific certified product; leave empty for general facility-wide audit."
+            help={
+              formSupplierId && eligibleProducts.length === 0 ? (
+                <span style={{ color: '#64748b' }}>
+                  This supplier currently has no registered products. This audit will automatically target the general facility.
+                </span>
+              ) : undefined
+            }
+          >
+            <Select
+              showSearch
+              filterOption={(input, option) =>
+                (option?.label as string ?? '').toLowerCase().includes(input.toLowerCase())
+              }
+              placeholder={
+                formSupplierId
+                  ? eligibleProducts.length > 0
+                    ? 'Select product (or leave empty for facility audit)'
+                    : 'Facility-wide audit (No registered products)'
+                  : 'Select supplier first'
+              }
+              allowClear
+              disabled={!formSupplierId || eligibleProducts.length === 0}
+              options={eligibleProducts.map((p) => ({
+                value: p.id,
+                label: `${p.name} (${p.category || 'Appliance'})`,
+              }))}
             />
           </Form.Item>
         </Form>

@@ -58,6 +58,7 @@ export const QuestionnaireBuilderPage: React.FC = () => {
 
   const [form] = Form.useForm();
   const [questions, setQuestions] = useState<Question[]>([]);
+  const [isModified, setIsModified] = useState<boolean>(false);
   const [activeModal, setActiveModal] = useState<boolean>(false);
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
   const [followUpContext, setFollowUpContext] = useState<{
@@ -87,6 +88,7 @@ export const QuestionnaireBuilderPage: React.FC = () => {
         description: existingQuestionnaire.description,
       });
       setQuestions(existingQuestionnaire.questions || []);
+      setIsModified(false);
     }
   }, [existingQuestionnaire, form]);
 
@@ -231,6 +233,7 @@ export const QuestionnaireBuilderPage: React.FC = () => {
       return targetId;
     },
     onSuccess: () => {
+      setIsModified(false);
       message.success('Questionnaire saved successfully!');
       queryClient.invalidateQueries({ queryKey: ['questionnaires'] });
       queryClient.invalidateQueries({ queryKey: ['questionnaire', id] });
@@ -320,6 +323,7 @@ export const QuestionnaireBuilderPage: React.FC = () => {
         [followUpContext.parentQuestionId]: followUpContext.optionId,
       }));
 
+      setIsModified(true);
       setFollowUpContext(null);
       setActiveModal(false);
       message.success('Follow-up question created and linked successfully!');
@@ -362,6 +366,7 @@ export const QuestionnaireBuilderPage: React.FC = () => {
         return next;
       });
 
+      setIsModified(true);
       setEditingQuestion(null);
       setActiveModal(false);
       message.success('Question updated successfully.');
@@ -379,6 +384,7 @@ export const QuestionnaireBuilderPage: React.FC = () => {
       options: (qData.options || []) as QuestionOption[],
     };
     setQuestions((prev) => [...prev, newQuestion]);
+    setIsModified(true);
     setActiveModal(false);
     message.success('Question added successfully.');
   };
@@ -414,6 +420,7 @@ export const QuestionnaireBuilderPage: React.FC = () => {
               }))
               .map((q, idx) => ({ ...q, order: idx + 1 }))
           );
+          setIsModified(true);
           message.success('Question and follow-up questions deleted.');
         },
       });
@@ -429,6 +436,7 @@ export const QuestionnaireBuilderPage: React.FC = () => {
           }))
           .map((q, idx) => ({ ...q, order: idx + 1 }))
       );
+      setIsModified(true);
       message.success('Question deleted.');
     }
   };
@@ -453,6 +461,7 @@ export const QuestionnaireBuilderPage: React.FC = () => {
     reordered.splice(targetIdx, 0, moved);
 
     setQuestions(reordered.map((q, idx) => ({ ...q, order: idx + 1 })));
+    setIsModified(true);
   };
   const cycleInfo = detectCycle(questions);
   const visibleSimulatedQuestions = getVisibleQuestions(questions, simulatedAnswers);
@@ -713,11 +722,7 @@ export const QuestionnaireBuilderPage: React.FC = () => {
       {/* Top Bar */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
         <Space wrap>
-          {isAssigned ? (
-            <Button icon={<ArrowLeftOutlined />} onClick={() => navigate(returnPath)}>
-              Back
-            </Button>
-          ) : (
+          {!isAssigned && isModified ? (
             <Popconfirm
               title="Discard Questionnaire Changes?"
               description="Are you sure you want to discard changes and return?"
@@ -730,6 +735,10 @@ export const QuestionnaireBuilderPage: React.FC = () => {
                 Back
               </Button>
             </Popconfirm>
+          ) : (
+            <Button icon={<ArrowLeftOutlined />} onClick={() => navigate(returnPath)}>
+              Back
+            </Button>
           )}
           <Title level={isMobile ? 4 : 3} style={{ margin: 0, color: '#0f172a' }}>
             {isAssigned
@@ -762,7 +771,7 @@ export const QuestionnaireBuilderPage: React.FC = () => {
               icon={<SaveOutlined />}
               onClick={() => saveMutation.mutate()}
               loading={saveMutation.isPending}
-              disabled={cycleInfo.hasCycle}
+              disabled={cycleInfo.hasCycle || !isModified}
             >
               Save Questionnaire
             </Button>
@@ -794,7 +803,7 @@ export const QuestionnaireBuilderPage: React.FC = () => {
 
       {/* Basic Metadata Card */}
       <Card bordered={false} style={{ borderRadius: 8, marginBottom: 20, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-        <Form form={form} layout="vertical">
+        <Form form={form} layout="vertical" onValuesChange={() => setIsModified(true)}>
           <Form.Item
             name="title"
             label="Questionnaire Title"

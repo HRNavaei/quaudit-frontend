@@ -92,7 +92,14 @@ export const AssignmentManagementPage: React.FC = () => {
       form.resetFields();
     },
     onError: (err: any) => {
-      message.error(err?.message || 'Failed to assign questionnaire');
+      if (err?.response?.status === 409) {
+        message.error(
+          err?.response?.data?.message ||
+            'This questionnaire is already assigned to the selected supplier (and product).'
+        );
+      } else {
+        message.error(err?.response?.data?.message || err?.message || 'Failed to assign questionnaire');
+      }
     },
   });
 
