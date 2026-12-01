@@ -1,6 +1,13 @@
 import React, { useState } from 'react';
-import { Card, Form, Input, Button, Typography, Space, Alert } from 'antd';
-import { LockOutlined, MailOutlined, SafetyCertificateOutlined, ShopOutlined } from '@ant-design/icons';
+import { Card, Form, Input, Button, Typography, Alert, Collapse, Tooltip, message } from 'antd';
+import {
+  LockOutlined,
+  MailOutlined,
+  SafetyCertificateOutlined,
+  ShopOutlined,
+  CopyOutlined,
+  CheckOutlined,
+} from '@ant-design/icons';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { LoginDto } from '../../types';
@@ -14,6 +21,7 @@ export const LoginPage: React.FC = () => {
   const location = useLocation();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
+  const [copiedField, setCopiedField] = useState<string | null>(null);
 
   const from = (location.state as any)?.from?.pathname || '/dashboard';
 
@@ -47,10 +55,54 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const handleQuickFill = (email: string, pass: string) => {
-    form.setFieldsValue({ email, password: pass });
-    handleSubmit({ email, password: pass });
+  const handleCopy = async (value: string, fieldKey: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(fieldKey);
+      message.success(`${label} copied to clipboard`);
+      setTimeout(() => {
+        setCopiedField((prev) => (prev === fieldKey ? null : prev));
+      }, 1500);
+    } catch {
+      message.error('Failed to copy to clipboard');
+    }
   };
+
+  const renderCredentialRow = (label: string, value: string, fieldKey: string) => (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8,
+        padding: '4px 0',
+      }}
+    >
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <Text type="secondary" style={{ fontSize: 12, marginRight: 6 }}>
+          {label}:
+        </Text>
+        <Text code style={{ fontSize: 12.5, wordBreak: 'break-all' }}>
+          {value}
+        </Text>
+      </div>
+      <Tooltip title={copiedField === fieldKey ? 'Copied!' : `Copy ${label.toLowerCase()}`}>
+        <Button
+          type="text"
+          size="small"
+          icon={
+            copiedField === fieldKey ? (
+              <CheckOutlined style={{ color: '#52c41a' }} />
+            ) : (
+              <CopyOutlined style={{ color: '#64748b' }} />
+            )
+          }
+          onClick={() => handleCopy(value, fieldKey, label)}
+          aria-label={`Copy ${label.toLowerCase()}`}
+        />
+      </Tooltip>
+    </div>
+  );
 
   return (
     <div
@@ -161,34 +213,58 @@ export const LoginPage: React.FC = () => {
             </Text>
           </div>
 
-          {import.meta.env.DEV && (
-            <div style={{ marginTop: 28, paddingTop: 20, borderTop: '1px dashed #e2e8f0' }}>
-              <Text type="secondary" style={{ fontSize: 12, display: 'block', textAlign: 'center', marginBottom: 12, fontWeight: 500 }}>
-                QUICK SEEDED ACCOUNTS (ONE CLICK LOGIN)
-              </Text>
+          <div style={{ marginTop: 24, paddingTop: 18, borderTop: '1px dashed #e2e8f0' }}>
+            <Text
+              type="secondary"
+              style={{
+                fontSize: 12,
+                display: 'block',
+                textAlign: 'center',
+                marginBottom: 10,
+                fontWeight: 600,
+                letterSpacing: '0.03em',
+              }}
+            >
+              DEMO ACCOUNTS
+            </Text>
 
-              <Space direction="vertical" style={{ width: '100%' }} size={8}>
-                <Button
-                  block
-                  size="middle"
-                  icon={<SafetyCertificateOutlined style={{ color: '#1677ff' }} />}
-                  onClick={() => handleQuickFill('supervisor@quaudit.com', 'Supervisor@123456')}
-                  style={{ textAlign: 'left', display: 'flex', alignItems: 'center' }}
-                >
-                  <span>Supervisor: <strong>supervisor@quaudit.com</strong></span>
-                </Button>
-                <Button
-                  block
-                  size="middle"
-                  icon={<ShopOutlined style={{ color: '#13c2c2' }} />}
-                  onClick={() => handleQuickFill('supplier@quaudit.com', 'Supplier@123456')}
-                  style={{ textAlign: 'left', display: 'flex', alignItems: 'center' }}
-                >
-                  <span>Supplier: <strong>supplier@quaudit.com</strong></span>
-                </Button>
-              </Space>
-            </div>
-          )}
+            <Collapse
+              size="small"
+              accordion
+              items={[
+                {
+                  key: 'supervisor',
+                  label: (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 500 }}>
+                      <SafetyCertificateOutlined style={{ color: '#1677ff' }} />
+                      Supervisor Account
+                    </span>
+                  ),
+                  children: (
+                    <div>
+                      {renderCredentialRow('Email', 'supervisor@quaudit.com', 'sup-email')}
+                      {renderCredentialRow('Password', 'Supervisor@123456', 'sup-pass')}
+                    </div>
+                  ),
+                },
+                {
+                  key: 'supplier',
+                  label: (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 500 }}>
+                      <ShopOutlined style={{ color: '#13c2c2' }} />
+                      Supplier Account
+                    </span>
+                  ),
+                  children: (
+                    <div>
+                      {renderCredentialRow('Email', 'supplier@quaudit.com', 'spl-email')}
+                      {renderCredentialRow('Password', 'Supplier@123456', 'spl-pass')}
+                    </div>
+                  ),
+                },
+              ]}
+            />
+          </div>
         </Card>
       </div>
     </div>
