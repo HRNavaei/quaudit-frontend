@@ -7,6 +7,7 @@ import {
   ShopOutlined,
   CopyOutlined,
   CheckOutlined,
+  InfoCircleOutlined,
 } from '@ant-design/icons';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
@@ -242,6 +243,25 @@ export const LoginPage: React.FC = () => {
                   ),
                   children: (
                     <div>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: 6,
+                          fontSize: 12,
+                          color: '#475569',
+                          background: '#f8fafc',
+                          padding: '6px 10px',
+                          borderRadius: 6,
+                          marginBottom: 8,
+                          lineHeight: 1.45,
+                        }}
+                      >
+                        <InfoCircleOutlined style={{ color: '#1677ff', marginTop: 3, flexShrink: 0 }} />
+                        <span>
+                          There is only a single supervisor account, and self-registration is not available for this role.
+                        </span>
+                      </div>
                       {renderCredentialRow('Email', 'supervisor@quaudit.com', 'sup-email')}
                       {renderCredentialRow('Password', 'Supervisor@123456', 'sup-pass')}
                     </div>
@@ -257,6 +277,25 @@ export const LoginPage: React.FC = () => {
                   ),
                   children: (
                     <div>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: 6,
+                          fontSize: 12,
+                          color: '#475569',
+                          background: '#f8fafc',
+                          padding: '6px 10px',
+                          borderRadius: 6,
+                          marginBottom: 8,
+                          lineHeight: 1.45,
+                        }}
+                      >
+                        <InfoCircleOutlined style={{ color: '#13c2c2', marginTop: 3, flexShrink: 0 }} />
+                        <span>
+                          You can use the demo supplier account below, or register a new supplier account above.
+                        </span>
+                      </div>
                       {renderCredentialRow('Email', 'supplier@quaudit.com', 'spl-email')}
                       {renderCredentialRow('Password', 'Supplier@123456', 'spl-pass')}
                     </div>
